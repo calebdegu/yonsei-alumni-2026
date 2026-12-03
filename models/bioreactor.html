@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<script>window.__PR=function(){var s=1;try{s=parent.__deckScale||1}catch(e){}return Math.min(Math.max(devicePixelRatio*s,1),3)}</script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Bioreactor Digital Twin</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: clinical, calm, precise — a GMP suite rendered as a product film.
+   IDEA: the physical vessel and its live digital mirror standing side by side.
+   PICTURE: full-bleed WebGL — polished 316L vessel left, point-cloud twin right with CFD streamlines.
+   COLOUR and TYPE: cool cleanroom blue-grey ground, lavender hologram, jet colormap for velocity; Geist.
+   LAYOUT: scene fills the screen; title top-left, readouts top-right, controls bottom, tags under each vessel. */
+:root{color-scheme:light;--ink:#141a2b;--mute:#4c5672;--glass:rgba(255,255,255,.62);--line:rgba(120,110,230,.28);--acc:#6b57f5}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;height:100%;overflow:hidden}
+body{font:15px/1.45 Geist,system-ui,sans-serif;color:var(--ink);
+  background:radial-gradient(120% 90% at 32% 38%,#f3f6fb 0%,#dde4ef 42%,#b7c4da 72%,#8496b8 100%)}
+#stage{position:fixed;inset:0}
+#stage canvas{display:block;width:100%;height:100%;touch-action:none}
+header{position:fixed;left:clamp(16px,3vw,40px);top:clamp(14px,3vh,34px);max-width:440px;pointer-events:none}
+h1{font-size:clamp(24px,3vw,34px);line-height:1.05;margin:0 0 6px;font-weight:600;letter-spacing:-.02em;text-wrap:balance}
+header p{margin:0;color:var(--mute);font-size:14px}
+#read{position:fixed;right:clamp(16px,3vw,40px);top:clamp(14px,3vh,34px);width:230px;padding:14px 16px;border-radius:14px;
+  background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px rgba(40,50,90,.12)}
+#read h2{font-size:13px;font-weight:600;margin:0 0 8px;color:var(--mute);display:flex;align-items:center;gap:8px}
+#read h2 i{width:8px;height:8px;border-radius:50%;background:#2fd27a;box-shadow:0 0 0 0 rgba(47,210,122,.6);animation:pulse 1.8s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 8px rgba(47,210,122,0)}100%{box-shadow:0 0 0 0 rgba(47,210,122,0)}}
+dl{margin:0;display:grid;grid-template-columns:1fr auto;row-gap:5px;font-size:13.5px}
+dt{color:var(--mute)}dd{margin:0;text-align:right;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.scale{margin-top:12px;font-size:13px;color:var(--mute)}
+.bar{height:8px;border-radius:4px;margin:5px 0 3px;background:linear-gradient(90deg,#1e50ff,#00beff 22%,#28e178 45%,#ffe132 68%,#ff8c1e 85%,#f0281e)}
+.bar+div{display:flex;justify-content:space-between}
+#ctrl{position:fixed;left:50%;bottom:clamp(14px,3vh,28px);transform:translateX(-50%);display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;
+  padding:10px 14px;border-radius:16px;background:var(--glass);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border:1px solid rgba(255,255,255,.7);box-shadow:0 10px 30px rgba(40,50,90,.14);width:max-content;max-width:calc(100vw - 24px);justify-content:center}
+label{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mute)}
+label b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums;min-width:68px}
+input[type=range]{width:min(220px,40vw);accent-color:var(--acc);height:44px}
+button{font:500 14px Geist,system-ui,sans-serif;min-height:44px;padding:0 14px;border-radius:11px;border:1px solid var(--line);
+  background:#fff;color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--acc);color:#fff;border-color:var(--acc)}
+button:focus-visible,input:focus-visible{outline:3px solid #9a8cff;outline-offset:2px}
+.tag{position:fixed;transform:translate(-50%,0);text-align:center;pointer-events:none;font-size:14px;font-weight:600;white-space:nowrap}
+.tag small{display:block;font-weight:400;color:var(--mute);font-size:13px}
+#tagTwin{color:#4b38d8}
+#note{position:fixed;right:clamp(16px,3vw,40px);bottom:clamp(14px,3vh,28px);max-width:250px;font-size:13px;color:#33405e;text-align:right}
+#load{position:fixed;inset:0;display:grid;place-items:center;font-size:16px;color:var(--mute);transition:opacity .6s}
+@media(max-width:980px){#note{display:none}}
+@media(max-width:700px){
+  header{right:16px}header p{display:none}
+  #read{top:auto;bottom:132px;left:12px;right:12px;width:auto;padding:10px 12px}
+  #read .scale{display:none}dl{grid-template-columns:repeat(3,auto auto);column-gap:10px;font-size:13px}
+  .tag{font-size:13px}.tag small{display:none}
+}
+@media(prefers-reduced-motion:reduce){#read h2 i{animation:none}}
+
+/* presentation mode: black stage, no controls, readouts fade in on cue */
+.present{color-scheme:dark}
+.present,.present body{background:transparent!important;color:#e9ecf6}
+.present header,.present #ctrl,.present #note,.present #load{display:none!important}
+.present #read{background:rgba(16,18,26,.66);border-color:rgba(255,255,255,.12);box-shadow:none;color:#e9ecf6;transition:opacity .8s,transform .8s}
+.present #read h2,.present dt,.present .scale{color:#9ba4c0}
+.present #read.off{opacity:0;transform:translateY(-8px)}
+.present .tag{color:#e9ecf6;transition:opacity .6s}
+.present .tag small{color:#9ba4c0}
+.present #tagTwin{color:#b3a6ff}
+</style>
+</head>
+<body>
+<div id="stage"></div>
+<div id="load">Loading 3D scene…</div>
+<header>
+  <h1>Stirred-tank bioreactor &amp; its digital twin</h1>
+  <p>Polished 316L vessel beside a live point-cloud mirror. Drag to orbit, scroll to zoom, change agitation below.</p>
+</header>
+<aside id="read" aria-live="polite">
+  <h2><i></i>Twin in sync</h2>
+  <dl>
+    <dt>Agitation</dt><dd id="rN">120 rpm</dd>
+    <dt>Tip speed</dt><dd id="rU">1.26 m/s</dd>
+    <dt>Reynolds</dt><dd id="rRe">80,000</dd>
+    <dt>P/V</dt><dd id="rP">64 W/m³</dd>
+    <dt>Mixing θ₉₅</dt><dd id="rT">14 s</dd>
+    <dt>Flow regime</dt><dd id="rReg">Turbulent</dd>
+  </dl>
+  <div class="scale">Velocity magnitude<div class="bar"></div><div><span>0</span><span>1.2 m/s</span></div></div>
+</aside>
+<div class="tag" id="tagReal">Physical asset<small>200 L stainless vessel</small></div>
+<div class="tag" id="tagTwin">Digital twin<small>Rushton impeller · live flow field</small></div>
+<div id="ctrl">
+  <label for="rpm">Impeller <b id="rpmv">120 rpm</b><input id="rpm" type="range" min="30" max="300" step="5" value="120"></label>
+  <button id="spin" aria-pressed="false">Turn twin</button>
+  <button id="pause" aria-pressed="false">Pause flow</button>
+  <button id="reset">Reset view</button>
+</div>
+<div id="note">Readouts assume water, T = 0.6 m, D = T/3, N<sub>p</sub> = 5. Flow is an illustrative two-loop model, not solver output.</div>
+
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script type="module">
+import * as THREE from 'three';
+import {OrbitControls} from 'three/addons/controls/OrbitControls.js';
+import {RoomEnvironment} from 'three/addons/environments/RoomEnvironment.js';
+import {MeshSurfaceSampler} from 'three/addons/math/MeshSurfaceSampler.js';
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js';
+{
+const $=id=>document.getElementById(id);
+const PRESENT=/present/.test(location.hash);
+if(PRESENT)document.documentElement.classList.add('present');
+const small=innerWidth<700;
+const reduced=matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+/* ---------- renderer / scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(__PR());
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+$('stage').appendChild(renderer.domElement);
+const scene=new THREE.Scene();
+const pmrem=new THREE.PMREMGenerator(renderer);
+scene.environment=pmrem.fromScene(new RoomEnvironment(),0.04).texture;
+
+const camera=new THREE.PerspectiveCamera(32,1,0.1,120);
+const HOME=new THREE.Vector3(0.6,3.0,11.5),TARGET=new THREE.Vector3(0.1,1.95,0);
+camera.position.copy(HOME);
+const controls=new OrbitControls(camera,renderer.domElement);
+controls.target.copy(TARGET);controls.enableDamping=true;controls.dampingFactor=.06;
+controls.minDistance=4;controls.maxDistance=32;controls.maxPolarAngle=Math.PI*.52;
+
+scene.add(new THREE.HemisphereLight(0xf2f5ff,0x8e9ab8,.55));
+const key=new THREE.DirectionalLight(0xffffff,1.7);key.position.set(-5,9,7);key.castShadow=true;
+key.shadow.mapSize.set(2048,2048);Object.assign(key.shadow.camera,{left:-6,right:6,top:6,bottom:-6,near:1,far:30});key.shadow.radius=6;key.shadow.bias=-0.0004;
+scene.add(key);
+const rim=new THREE.DirectionalLight(0xc6ccff,1.3);rim.position.set(6,4,-6);scene.add(rim);
+const fill=new THREE.DirectionalLight(0xdfe7ff,.5);fill.position.set(3,2,8);scene.add(fill);
+
+/* ---------- textures ---------- */
+function canvasTex(w,h,draw){const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);return t}
+const brush=canvasTex(512,512,(g,w,h)=>{g.fillStyle='#d0d0d0';g.fillRect(0,0,w,h);
+  for(let i=0;i<2600;i++){const v=170+Math.random()*85|0;g.strokeStyle=`rgba(${v},${v},${v},${.12+Math.random()*.25})`;g.lineWidth=Math.random()*1.4;
+    const y=Math.random()*h;g.beginPath();g.moveTo(0,y);g.lineTo(w,y+(Math.random()-.5)*2);g.stroke();}});
+brush.wrapS=brush.wrapT=THREE.RepeatWrapping;brush.repeat.set(1,3);
+const dotTex=canvasTex(64,64,(g)=>{const r=g.createRadialGradient(32,32,0,32,32,32);r.addColorStop(0,'rgba(255,255,255,1)');r.addColorStop(.45,'rgba(255,255,255,.9)');r.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=r;g.fillRect(0,0,64,64)});
+const fadeTex=canvasTex(256,256,(g)=>{const r=g.createRadialGradient(128,128,0,128,128,128);r.addColorStop(0,'#fff');r.addColorStop(.25,'#fff');r.addColorStop(.85,'#000');g.fillStyle=r;g.fillRect(0,0,256,256)});
+
+/* ---------- floor & room ---------- */
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(20,14),new THREE.MeshStandardMaterial({color:0xe6ecf6,roughness:.28,metalness:0,transparent:true,opacity:.92,alphaMap:fadeTex}));
+floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;scene.add(floor);
+const lineMat=(c,o)=>new THREE.LineBasicMaterial({color:c,transparent:true,opacity:o,depthWrite:false});
+const room=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(15,7.5,11)),lineMat(0xffffff,.45));
+room.position.set(.3,3.75,-2.2);scene.add(room);
+{const g=[];for(const z of [.9,1.3,1.9,2.8]){g.push(-12,.004,z,12,.004,z)}
+ const fl=new THREE.BufferGeometry();fl.setAttribute('position',new THREE.Float32BufferAttribute(g,3));scene.add(new THREE.LineSegments(fl,lineMat(0xffffff,.7)));}
+const floorDots=(()=>{const n=220,p=new Float32Array(n*3);for(let i=0;i<n;i++){p[i*3]=-9+Math.random()*18;p[i*3+1]=.01;p[i*3+2]=.8+Math.random()*2.2}
+  const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.BufferAttribute(p,3));
+  const m=new THREE.PointsMaterial({size:.05,map:dotTex,transparent:true,depthWrite:false,color:0xffffff,opacity:.9});const o=new THREE.Points(g,m);scene.add(o);return o})();
+
+/* ---------- vessel geometry (shared by real + twin) ---------- */
+const R=1,Y0=.55,YB=1.05,YT=3.25,HD=.36;
+function profile(){const p=[];
+  for(let i=0;i<=28;i++){const t=i/28*Math.PI/2;p.push(new THREE.Vector2(Math.max(.002,Math.sin(t)*R),YB-Math.cos(t)*(YB-Y0)))}
+  for(let i=1;i<=10;i++)p.push(new THREE.Vector2(R,YB+(YT-YB)*i/10));
+  for(let i=1;i<=28;i++){const t=i/28*Math.PI/2;p.push(new THREE.Vector2(Math.max(.002,Math.cos(t)*R),YT+HD*Math.sin(t)))}
+  return p}
+const PROF=profile();
+const shellGeo=new THREE.LatheGeometry(PROF,128);
+const yh=r=>YT+HD*Math.sqrt(Math.max(0,1-(r/R)**2));
+const parts=[],M4=new THREE.Matrix4(),Q=new THREE.Quaternion(),V3=new THREE.Vector3(),S1=new THREE.Vector3(1,1,1),EU=new THREE.Euler();
+function put(g,x,y,z,rx=0,ry=0,rz=0){EU.set(rx,ry,rz);Q.setFromEuler(EU);M4.compose(V3.set(x,y,z),Q,S1);g.applyMatrix4(M4);parts.push(g.index?g.toNonIndexed():g)}
+const Cyl=(a,b,h,s=24)=>new THREE.CylinderGeometry(a,b,h,s);
+function nozzle(r,phi,rad,h,probe){const x=r*Math.cos(phi),z=r*Math.sin(phi),b=yh(r)-.06;
+  put(Cyl(rad,rad,h+.06,20),x,b+(h+.06)/2,z);
+  put(Cyl(rad*1.75,rad*1.75,.035,28),x,b+h+.06,z);
+  put(new THREE.TorusGeometry(rad*1.8,.012,8,28),x,b+h+.035,z,Math.PI/2);
+  if(probe){put(Cyl(.015,.015,probe,10),x,b+h+.06+probe/2,z);put(Cyl(.032,.032,.07,16),x,b+h+.06+probe,z)}}
+for(let i=0;i<14;i++)nozzle(.8,i/14*Math.PI*2+.12,.034+(i*37%5)*.007,.12+(i*13%4)*.035,i%3===0?.16+(i%2)*.1:0);
+for(let i=0;i<8;i++)nozzle(.52,i/8*Math.PI*2+.4,.03+(i*7%3)*.01,.1+(i*5%3)*.05,i%2?.22:0);
+const yc=yh(0);
+put(Cyl(.17,.2,.18,36),0,yc+.05,0);put(Cyl(.21,.21,.34,40),0,yc+.31,0);put(Cyl(.13,.21,.07,36),0,yc+.515,0);
+for(let i=0;i<12;i++){const a=i/12*Math.PI*2;put(new THREE.BoxGeometry(.012,.28,.035),Math.cos(a)*.215,yc+.31,Math.sin(a)*.215,0,-a,0)}
+put(Cyl(1.068,1.068,.075,128),0,YT-.01,0);put(Cyl(1.058,1.068,.06,128),0,YT+.06,0);
+for(let i=0;i<32;i++){const a=i/32*Math.PI*2;put(Cyl(.016,.016,.19,8),Math.cos(a)*1.088,YT+.03,Math.sin(a)*1.088)}
+const gus=new THREE.Shape();gus.moveTo(0,0);gus.lineTo(.34,0);gus.lineTo(0,-.34);gus.lineTo(0,0);
+for(let k=0;k<4;k++){const phi=Math.PI/4+k*Math.PI/2,c=Math.cos(phi),s=Math.sin(phi);
+  put(new THREE.BoxGeometry(.4,.05,.32),c*(R+.19),3.0,s*(R+.19),0,-phi,0);
+  put(new THREE.BoxGeometry(.04,.5,.42),c*(R+.015),2.8,s*(R+.015),0,-phi,0);
+  for(const o of[-.1,.1]){const g=new THREE.ExtrudeGeometry(gus,{depth:.035,bevelEnabled:false});g.translate(0,-.025,-.0175);put(g,c*R-s*o,3.0,s*R+c*o,0,-phi,0)}}
+function sideNoz(phi,y,len,rad){const c=Math.cos(phi),s=Math.sin(phi);
+  put(Cyl(rad,rad,len,20),c*(R+len/2-.03),y,s*(R+len/2-.03),0,-phi,Math.PI/2);
+  put(Cyl(rad*1.8,rad*1.8,.035,28),c*(R+len-.03),y,s*(R+len-.03),0,-phi,Math.PI/2)}
+sideNoz(Math.PI/2+.75,1.55,.2,.04);sideNoz(Math.PI/2+.75,2.25,.2,.045);sideNoz(Math.PI/2-1.05,1.85,.18,.035);sideNoz(Math.PI+.2,2.5,.2,.05);
+put(Cyl(.14,.14,.05,40),Math.cos(Math.PI/2+.15)*(R+.01),2.62,Math.sin(Math.PI/2+.15)*(R+.01),0,-(Math.PI/2+.15),Math.PI/2);
+put(Cyl(.075,.075,.42,28),0,.4,0);put(Cyl(.12,.12,.035,36),0,.52,0);put(new THREE.SphereGeometry(.085,24,16),0,.2,0);
+put(Cyl(.07,.07,.5,24),.27,.2,0,0,0,Math.PI/2);put(new THREE.SphereGeometry(.12,28,18),.36,.2,0);
+for(const x of[.24,.48])put(Cyl(.12,.12,.03,32),x,.2,0,0,0,Math.PI/2);
+put(Cyl(.06,.06,.16,24),.36,.38,0);put(Cyl(.1,.1,.04,32),.36,.47,0);put(new THREE.BoxGeometry(.32,.025,.04),.36,.5,0);
+put(Cyl(.15,.19,.06,40),0,.03,0);put(Cyl(.05,.05,.1,20),0,.1,0);
+const fitGeo=mergeGeometries(parts);
+
+/* ---------- PHYSICAL vessel ---------- */
+const steel=new THREE.MeshPhysicalMaterial({color:0xcdd2f2,metalness:1,roughness:.2,roughnessMap:brush,envMapIntensity:1.5,clearcoat:.7,clearcoatRoughness:.08});
+const real=new THREE.Group();real.position.set(-1.6,0,0);scene.add(real);
+const rShell=new THREE.Mesh(shellGeo,steel);rShell.castShadow=rShell.receiveShadow=true;real.add(rShell);
+const rFit=new THREE.Mesh(fitGeo,steel);rFit.castShadow=rFit.receiveShadow=true;real.add(rFit);
+{const seam=new THREE.MeshPhysicalMaterial({color:0xa9adc0,metalness:1,roughness:.5});
+ for(const y of[YB,YT-.05]){const t=new THREE.Mesh(new THREE.TorusGeometry(1.002,.006,8,128),seam);t.rotation.x=Math.PI/2;t.position.y=y;real.add(t)}}
+
+/* ---------- DIGITAL TWIN ---------- */
+const twin=new THREE.Group();twin.position.set(1.6,0,0);scene.add(twin);
+const fres=(col,a0,a1,side)=>new THREE.ShaderMaterial({transparent:true,depthWrite:false,side,uniforms:{c:{value:new THREE.Color(col)},a0:{value:a0},a1:{value:a1}},
+  vertexShader:'varying vec3 vN;varying vec3 vV;void main(){vec4 mv=modelViewMatrix*vec4(position,1.);vN=normalize(normalMatrix*normal);vV=normalize(-mv.xyz);gl_Position=projectionMatrix*mv;}',
+  fragmentShader:'uniform vec3 c;uniform float a0,a1;varying vec3 vN;varying vec3 vV;void main(){float f=pow(1.-abs(dot(normalize(vN),normalize(vV))),2.4);gl_FragColor=vec4(c,a0+a1*f);}'});
+const tBack=new THREE.Mesh(shellGeo,fres(0xb9adff,.05,.25,THREE.BackSide));tBack.renderOrder=1;twin.add(tBack);
+const tFront=new THREE.Mesh(shellGeo,fres(0xf4f1ff,.06,.55,THREE.FrontSide));tFront.renderOrder=6;twin.add(tFront);
+const tFit=new THREE.Mesh(fitGeo,fres(0xe9e4ff,.12,.6,THREE.FrontSide));tFit.renderOrder=6;twin.add(tFit);
+const edge=new THREE.LineSegments(new THREE.EdgesGeometry(fitGeo,28),lineMat(0x7d6af2,.55));edge.renderOrder=5;twin.add(edge);
+// structured dot lattice on the shell
+{const step=small?.04:.03,pos=[],col=[],cA=new THREE.Color(0xffffff),cB=new THREE.Color(0x9c8cff),cC=new THREE.Color();let need=0,row=0;
+ for(let i=1;i<PROF.length;i++){const a=PROF[i-1],b=PROF[i],L=a.distanceTo(b);let d=need;
+   while(d<=L){const p=a.clone().lerp(b,d/L),n=Math.max(6,Math.round(Math.PI*2*p.x/step));
+     for(let k=0;k<n;k++){const an=(k+(row%2)*.5)/n*Math.PI*2;pos.push(p.x*Math.cos(an)*1.004,p.y,p.x*Math.sin(an)*1.004);
+       cC.copy(cA).lerp(cB,Math.random()*.8);col.push(cC.r,cC.g,cC.b)}row++;d+=step}need=d-L}
+ const s=new MeshSurfaceSampler(new THREE.Mesh(fitGeo)).build(),tp=new THREE.Vector3();
+ for(let i=0;i<(small?4000:9000);i++){s.sample(tp);pos.push(tp.x,tp.y,tp.z);cC.copy(cA).lerp(cB,Math.random()*.6);col.push(cC.r,cC.g,cC.b)}
+ const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));g.setAttribute('color',new THREE.Float32BufferAttribute(col,3));
+ const pts=new THREE.Points(g,new THREE.PointsMaterial({size:small?.026:.021,map:dotTex,vertexColors:true,transparent:true,opacity:.95,depthWrite:false}));pts.renderOrder=7;twin.add(pts)}
+// meridians + rings
+{const g=[];for(let k=0;k<12;k++){const a=k/12*Math.PI*2;for(let i=1;i<PROF.length;i++){const p=PROF[i-1],q=PROF[i];g.push(p.x*Math.cos(a),p.y,p.x*Math.sin(a),q.x*Math.cos(a),q.y,q.x*Math.sin(a))}}
+ for(const y of[YB,(YB+YT)/2,YT]){for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2;g.push(Math.cos(a),y,Math.sin(a),Math.cos(b),y,Math.sin(b))}}
+ const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(g,3));const l=new THREE.LineSegments(bg,lineMat(0x8b79ff,.28));l.renderOrder=5;twin.add(l)}
+// bounding frame
+{const f=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(2.9,4.6,2.9)),lineMat(0xffffff,.55));f.position.y=2.3;twin.add(f)}
+
+/* internals */
+const YF0=.62,YLIQ=2.72,H=YLIQ-YF0,ZI=.3,YI=YF0+ZI*H;
+const Rl=y=>(y<YB?R*Math.sqrt(Math.max(.04,1-((YB-y)/(YB-Y0))**2)):R)*.93;
+const inMat=new THREE.MeshStandardMaterial({color:0xf4f2ff,metalness:.55,roughness:.22,emissive:0x5a48e0,emissiveIntensity:.22});
+const imp=new THREE.Group();imp.position.y=YI;twin.add(imp);
+{imp.add(new THREE.Mesh(Cyl(.25,.25,.014,48),inMat));
+ for(let i=0;i<6;i++){const a=i/6*Math.PI*2,b=new THREE.Mesh(new THREE.BoxGeometry(.12,.11,.012),inMat);b.position.set(Math.cos(a)*.27,0,Math.sin(a)*.27);b.rotation.y=-a;imp.add(b)}
+ imp.add(new THREE.Mesh(Cyl(.05,.05,.08,24),inMat));
+ const sh=new THREE.Mesh(Cyl(.032,.032,YT+.15-YI,20),inMat);sh.position.y=(YT+.15-YI)/2;imp.add(sh);
+ const e=new THREE.LineSegments(new THREE.EdgesGeometry(mergeGeometries(imp.children.filter(m=>m!==sh).map(m=>{m.updateMatrix();const g=m.geometry.clone().applyMatrix4(m.matrix);return g.index?g.toNonIndexed():g})),20),lineMat(0x5b45f0,.8));imp.add(e)}
+{const bm=fres(0xb3a6ff,.1,.35,THREE.DoubleSide);
+ for(let k=0;k<4;k++){const a=k/4*Math.PI*2+Math.PI/4,g=new THREE.BoxGeometry(.09,H+.2,.014),m=new THREE.Mesh(g,bm);
+   m.position.set(Math.cos(a)*.86,YB+(YLIQ+.25-YB)/2,Math.sin(a)*.86);m.scale.y=(YLIQ+.25-YB)/(H+.2);m.rotation.y=-a;m.renderOrder=3;twin.add(m);
+   const e=new THREE.LineSegments(new THREE.EdgesGeometry(g),lineMat(0x8a77ff,.5));e.position.copy(m.position);e.rotation.copy(m.rotation);e.scale.copy(m.scale);twin.add(e)}
+ const sp=new THREE.Mesh(new THREE.TorusGeometry(.3,.016,10,64),inMat);sp.rotation.x=Math.PI/2;sp.position.y=.74;twin.add(sp);
+ const fd=new THREE.Mesh(Cyl(.013,.013,YT-.74,10),inMat);fd.position.set(.3,(YT+.74)/2,0);twin.add(fd)}
+// liquid surface
+const SURF_R=Rl(YLIQ),surfGeo=new THREE.CircleGeometry(SURF_R,72,0,Math.PI*2);surfGeo.rotateX(-Math.PI/2);
+const surfBase=surfGeo.attributes.position.array.slice();
+const surf=new THREE.Mesh(surfGeo,new THREE.MeshBasicMaterial({color:0x7dd3ff,transparent:true,opacity:.16,depthWrite:false,side:THREE.DoubleSide}));
+surf.position.y=YLIQ;surf.renderOrder=4;twin.add(surf);
+{const g=[];for(let i=0;i<96;i++){const a=i/96*Math.PI*2,b=(i+1)/96*Math.PI*2;g.push(Math.cos(a)*SURF_R,0,Math.sin(a)*SURF_R,Math.cos(b)*SURF_R,0,Math.sin(b)*SURF_R)}
+ const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.Float32BufferAttribute(g,3));const l=new THREE.LineSegments(bg,lineMat(0x38b6ff,.7));l.position.y=YLIQ;twin.add(l)}
+
+/* ---------- flow field: two-loop radial (Rushton) + Rankine swirl ---------- */
+const lin=v=>Math.pow(v,2.2);
+const LUT=(()=>{const st=[[0,[30,80,255]],[.22,[0,190,255]],[.45,[40,225,120]],[.68,[255,225,50]],[.85,[255,140,30]],[1,[240,40,30]]],a=new Float32Array(256*3);
+  for(let i=0;i<256;i++){const t=i/255;let k=0;while(k<st.length-2&&t>st[k+1][0])k++;const[t0,c0]=st[k],[t1,c1]=st[k+1],u=(t-t0)/(t1-t0);
+    for(let c=0;c<3;c++)a[i*3+c]=lin((c0[c]+(c1[c]-c0[c])*u)/255)}return a})();
+const AI=.36,v1=[0,0,0],v2=[0,0,0];
+function vel(s,z,o){s=Math.max(s,.03);const f=s*s*(1-s),fp=2*s-3*s*s;let g,gp;
+  if(z<ZI){const k=Math.PI/ZI;g=-Math.sin(k*z);gp=-k*Math.cos(k*z)}else{const k=Math.PI/(1-ZI);g=Math.sin(k*(z-ZI));gp=k*Math.cos(k*(z-ZI))}
+  o[0]=.35*f*gp/s;o[1]=-.35*fp*g/s;
+  o[2]=2.4*(s<AI?1:(AI/s)**2)*(.45+.55*Math.exp(-(((z-ZI)/.22)**2)))}
+const N=small?1400:2600,L=small?16:20,SEG=L-1;
+const P=new Float32Array(N*3),life=new Float32Array(N),hp=new Float32Array(N*L*3),hs=new Float32Array(N*L);
+const lpos=new Float32Array(N*SEG*2*3),lcol=new Float32Array(N*SEG*2*4);
+const lg=new THREE.BufferGeometry();lg.setAttribute('position',new THREE.BufferAttribute(lpos,3).setUsage(THREE.DynamicDrawUsage));
+lg.setAttribute('color',new THREE.BufferAttribute(lcol,4).setUsage(THREE.DynamicDrawUsage));
+const flow=new THREE.LineSegments(lg,new THREE.LineBasicMaterial({vertexColors:true,transparent:true,depthWrite:false}));flow.frustumCulled=false;flow.renderOrder=2;twin.add(flow);
+const heads=new THREE.BufferGeometry(),hpos=new Float32Array(N*3),hcol=new Float32Array(N*3);
+heads.setAttribute('position',new THREE.BufferAttribute(hpos,3));heads.setAttribute('color',new THREE.BufferAttribute(hcol,3));
+const headPts=new THREE.Points(heads,new THREE.PointsMaterial({size:.028,map:dotTex,vertexColors:true,transparent:true,depthWrite:false}));headPts.frustumCulled=false;headPts.renderOrder=2;twin.add(headPts);
+function toXYZ(s,th,z,out,o){const y=YF0+z*H,r=s*Rl(y);out[o]=r*Math.cos(th);out[o+1]=y;out[o+2]=r*Math.sin(th)}
+const tmp=new Float32Array(3);
+function spawn(i){P[i*3]=Math.sqrt(Math.random())*.95;P[i*3+1]=Math.random()*Math.PI*2;P[i*3+2]=.02+Math.random()*.96;life[i]=3+Math.random()*7;
+  toXYZ(P[i*3],P[i*3+1],P[i*3+2],tmp,0);for(let j=0;j<L;j++){hp.set(tmp,(i*L+j)*3);hs[i*L+j]=0}}
+for(let i=0;i<N;i++){spawn(i);life[i]=Math.random()*8}
+function stepFlow(dt,sf){const h=dt*sf;
+  for(let i=0;i<N;i++){let s=P[i*3],th=P[i*3+1],z=P[i*3+2];
+    vel(s,z,v1);vel(s+v1[0]*h*.5,z+v1[1]*h*.5,v2);
+    const nz=.022*Math.sqrt(h)*(1+3*Math.exp(-(((z-ZI)/.1)**2)));
+    s+=v2[0]*h+(Math.random()-.5)*nz;z+=v2[1]*h+(Math.random()-.5)*nz;th+=v2[2]*h;
+    s=Math.min(.97,Math.max(.02,s));z=Math.min(.985,Math.max(.01,z));
+    P[i*3]=s;P[i*3+1]=th;P[i*3+2]=z;life[i]-=dt;
+    const y=YF0+z*H,rl=Rl(y),sp=Math.hypot(v2[0]*rl,v2[1]*H,v2[2]*s*rl)*sf*1.05;
+    const b=i*L*3;hp.copyWithin(b+3,b,b+3*(L-1));hs.copyWithin(i*L+1,i*L,i*L+L-1);
+    toXYZ(s,th,z,hp,b);hs[i*L]=sp;
+    if(life[i]<0)spawn(i)}}
+function writeFlow(){let p=0,c=0;
+  for(let i=0;i<N;i++){const b=i*L;
+    for(let j=0;j<SEG;j++){for(const k of[j,j+1]){const q=(b+k)*3;lpos[p++]=hp[q];lpos[p++]=hp[q+1];lpos[p++]=hp[q+2];
+        const li=Math.min(255,hs[b+k]/1.15*255|0)*3;lcol[c++]=LUT[li];lcol[c++]=LUT[li+1];lcol[c++]=LUT[li+2];lcol[c++]=Math.pow(1-k/SEG,1.1)}}
+    hpos[i*3]=hp[b*3];hpos[i*3+1]=hp[b*3+1];hpos[i*3+2]=hp[b*3+2];const li=Math.min(255,hs[b]/1.15*255|0)*3;hcol[i*3]=LUT[li];hcol[i*3+1]=LUT[li+1];hcol[i*3+2]=LUT[li+2]}
+  lg.attributes.position.needsUpdate=lg.attributes.color.needsUpdate=true;heads.attributes.position.needsUpdate=heads.attributes.color.needsUpdate=true}
+
+/* bubbles from the sparger */
+const NB=small?140:260,B=new Float32Array(NB*3),bpos=new Float32Array(NB*3);
+const bg=new THREE.BufferGeometry();bg.setAttribute('position',new THREE.BufferAttribute(bpos,3));
+const bubbles=new THREE.Points(bg,new THREE.PointsMaterial({size:.04,map:dotTex,color:0xffffff,transparent:true,opacity:.85,depthWrite:false}));bubbles.frustumCulled=false;bubbles.renderOrder=3;twin.add(bubbles);
+const s0=.3/Rl(.74),z0=(.74-YF0)/H;
+const bSpawn=(i,z)=>{B[i*3]=s0+(Math.random()-.5)*.05;B[i*3+1]=Math.random()*Math.PI*2;B[i*3+2]=z};
+for(let i=0;i<NB;i++)bSpawn(i,z0+Math.random()*(1-z0));
+function stepBubbles(dt,sf){for(let i=0;i<NB;i++){let s=B[i*3],th=B[i*3+1],z=B[i*3+2];vel(s,z,v1);
+  s+=v1[0]*dt*sf*.7+(Math.random()-.5)*.01;th+=v1[2]*dt*sf*.8;z+=(.2+(i%7)*.02)*dt;s=Math.min(.95,Math.max(.03,s));
+  if(z>.99)bSpawn(i,z0);else{B[i*3]=s;B[i*3+1]=th;B[i*3+2]=z}toXYZ(B[i*3],B[i*3+1],B[i*3+2],bpos,i*3)}bg.attributes.position.needsUpdate=true}
+
+/* scan ring, data streams, sync pulses */
+const scan=new THREE.Mesh(new THREE.CylinderGeometry(1.06,1.06,.035,96,1,true),new THREE.MeshBasicMaterial({color:0x8f7dff,transparent:true,opacity:.45,depthWrite:false,side:THREE.DoubleSide}));twin.add(scan);
+const NS=small?26:46,streamTop=10.5,sp=new Float32Array(NS*3),sSpd=new Float32Array(NS);
+{const g=[];for(let i=0;i<NS;i++){const r=Math.sqrt(Math.random())*.95,a=Math.random()*Math.PI*2,x=r*Math.cos(a),z=r*Math.sin(a);
+   g.push(x,yh(r)+.1,z,x,streamTop,z);sp[i*3]=x;sp[i*3+1]=yh(r)+Math.random()*6;sp[i*3+2]=z;sSpd[i]=.6+Math.random()*1.4}
+ const lgS=new THREE.BufferGeometry();lgS.setAttribute('position',new THREE.Float32BufferAttribute(g,3));twin.add(new THREE.LineSegments(lgS,lineMat(0xffffff,.55)))}
+const sg=new THREE.BufferGeometry();sg.setAttribute('position',new THREE.BufferAttribute(sp,3));
+const sPts=new THREE.Points(sg,new THREE.PointsMaterial({size:.07,map:dotTex,color:0xffffff,transparent:true,depthWrite:false}));sPts.frustumCulled=false;twin.add(sPts);
+const SY=[1.5,2.2,2.9],syn=new Float32Array(SY.length*3*3),synT=new Float32Array(SY.length*3).map(()=>Math.random());
+{const g=[];for(const y of SY)g.push(-.45,y,.3,.45,y,.3);const lgY=new THREE.BufferGeometry();lgY.setAttribute('position',new THREE.Float32BufferAttribute(g,3));scene.add(new THREE.LineSegments(lgY,lineMat(0x8f7dff,.4)))}
+const syg=new THREE.BufferGeometry();syg.setAttribute('position',new THREE.BufferAttribute(syn,3));
+const synPts=new THREE.Points(syg,new THREE.PointsMaterial({size:.06,map:dotTex,color:0x7a66ff,transparent:true,depthWrite:false}));synPts.frustumCulled=false;scene.add(synPts);
+
+/* ---------- UI ---------- */
+let rpm=120,spinTwin=false,paused=false;
+const fmt=(v,d=0)=>v.toLocaleString('en-US',{maximumFractionDigits:d,minimumFractionDigits:d});
+function readouts(){const n=rpm/60,D=.2,T=.6,Vl=.2,Np=5;
+  $('rpmv').textContent=Math.round(rpm)+' rpm';$('rN').textContent=Math.round(rpm)+' rpm';
+  $('rU').textContent=fmt(Math.PI*n*D,2)+' m/s';
+  const Re=1000*n*D*D/.001;$('rRe').textContent=fmt(Math.round(Re/1000)*1000);
+  $('rP').textContent=fmt(Np*1000*n**3*D**5/Vl,Np*1000*n**3*D**5/Vl<10?1:0)+' W/m³';
+  $('rT').textContent=fmt(5.2/(Math.cbrt(Np)*n)*(T/D)**2,0)+' s';
+  $('rReg').textContent=Re>1e4?'Turbulent':Re>10?'Transitional':'Laminar'}
+readouts();
+$('rpm').addEventListener('input',e=>{rpm=+e.target.value;readouts()});
+$('spin').addEventListener('click',e=>{spinTwin=!spinTwin;e.currentTarget.setAttribute('aria-pressed',spinTwin)});
+$('pause').addEventListener('click',e=>{paused=!paused;e.currentTarget.setAttribute('aria-pressed',paused);e.currentTarget.textContent=paused?'Resume flow':'Pause flow'});
+function fit(){const a=innerWidth/innerHeight,d=Math.max(11.5,7.6/(.573*a));const dir=HOME.clone().sub(TARGET).normalize();camera.position.copy(TARGET).addScaledVector(dir,d);controls.target.copy(TARGET);controls.update()}
+$('reset').addEventListener('click',()=>{twin.rotation.y=0;fit()});
+function resize(){renderer.setPixelRatio(__PR());renderer.setSize(innerWidth,innerHeight);camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix()}
+addEventListener('resize',()=>{resize();fit()});resize();fit();
+
+const tagR=$('tagReal'),tagT=$('tagTwin'),pv=new THREE.Vector3();
+function tag(el,x){pv.set(x,0,1.35).project(camera);el.style.left=((pv.x+1)/2*innerWidth)+'px';el.style.top=Math.min(innerHeight-150,((1-pv.y)/2*innerHeight)+8)+'px'}
+
+/* ---------- presentation mode API ---------- */
+if(PRESENT){
+  floor.material.color.set(0x0c0e14);room.material.opacity=.12;
+  scene.children.forEach(o=>{if(o.isLineSegments&&o!==room&&o.material.color.getHex()===0xffffff)o.material.opacity=.18});
+  floorDots.material.color.set(0x8f7dff);
+  $('read').classList.add('off');
+}
+let camTw=null,rpmT=rpm;
+const easeIO=k=>k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;
+function homePos(){const a=innerWidth/innerHeight,d=Math.max(11.5,7.6/(.573*a));return TARGET.clone().addScaledVector(HOME.clone().sub(TARGET).normalize(),d)}
+function camTo(p,tg,dur){camTw={t:0,dur:dur||1.8,p0:camera.position.clone(),p1:p,t0:controls.target.clone(),t1:tg}}
+function presentApply(s){
+  const v=s.view;
+  if(!v||v==='home')camTo(homePos(),TARGET.clone(),s.dur);
+  else camTo(new THREE.Vector3(...v.p),new THREE.Vector3(...v.t),v.dur);
+  rpmT=s.rpm??120;spinTwin=!!s.spin;paused=false;
+  if(s.resetTwin)twin.rotation.y=0;
+  $('read').classList.toggle('off',!s.readouts);
+  for(const el of document.querySelectorAll('.tag'))el.style.opacity=s.tags===false?0:1;
+}
+let lastTick=performance.now();
+function presentTick(){
+  const now=performance.now(),dt=Math.min(.1,(now-lastTick)/1000);lastTick=now;
+  if(camTw){camTw.t+=dt/camTw.dur;const k=easeIO(Math.min(1,camTw.t));camera.position.lerpVectors(camTw.p0,camTw.p1,k);controls.target.lerpVectors(camTw.t0,camTw.t1,k);if(camTw.t>=1)camTw=null}
+  if(Math.abs(rpmT-rpm)>.4){rpm+=(rpmT-rpm)*Math.min(1,dt*1.6);readouts()}
+}
+
+if (PRESENT) {
+  addEventListener('message', e => { const m = e.data && e.data.present; if (m && m.apply) presentApply(m.apply); });
+  parent.postMessage({ presentReady: true }, '*');
+}
+
+/* ---------- loop ---------- */
+const clock=new THREE.Clock();let ang=0,t=0,first=true;
+renderer.setAnimationLoop(()=>{const dt=Math.min(clock.getDelta(),.033);t+=dt;const sf=rpm/120;
+  if(!paused){ang+=dt*rpm/60*Math.PI*2*(reduced?.3:1);imp.rotation.y=-ang;stepFlow(dt,sf);stepBubbles(dt,sf)}
+  writeFlow();
+  if(spinTwin)twin.rotation.y+=dt*.15;
+  const dip=Math.min(.22,.05*sf*sf),pa=surfGeo.attributes.position.array;
+  for(let i=0;i<pa.length;i+=3){const x=surfBase[i],z=surfBase[i+2],r2=(x*x+z*z)/(SURF_R*SURF_R),a=Math.atan2(z,x);
+    pa[i+1]=dip*(r2-.5)+.012*sf*Math.sin(a*3-t*2.2*sf+r2*4)*Math.sqrt(r2)}
+  surfGeo.attributes.position.needsUpdate=true;
+  const sc=(Math.sin(t*.5)*.5+.5);scan.position.y=.6+sc*3.1;scan.material.opacity=.25+.25*Math.sin(t*3)**2;
+  for(let i=0;i<NS;i++){sp[i*3+1]+=sSpd[i]*dt;if(sp[i*3+1]>streamTop)sp[i*3+1]=3.6}sg.attributes.position.needsUpdate=true;
+  for(let k=0;k<SY.length*3;k++){synT[k]=(synT[k]+dt*.45)%1;syn[k*3]=-.45+.9*synT[k];syn[k*3+1]=SY[k%SY.length];syn[k*3+2]=.3}syg.attributes.position.needsUpdate=true;
+  floorDots.material.opacity=.6+.35*Math.sin(t*2.3);
+  if(PRESENT)presentTick();
+  controls.update();renderer.render(scene,camera);tag(tagR,real.position.x);tag(tagT,twin.position.x);
+  if(first){first=false;$('load').style.opacity=0;setTimeout(()=>$('load').remove(),700)}});
+}
+</script>
+<script>setTimeout(()=>{const l=document.getElementById('load');if(l&&l.style.opacity!=='0')l.textContent='The 3D scene needs WebGL and could not start in this browser.'},15000)</script>
+</body>

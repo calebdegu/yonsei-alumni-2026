@@ -1,0 +1,231 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex">
+<title>Yonsei Alumni Deck</title>
+<style>
+/* VOICE occasion: Caleb's own Figma slides, shown exactly as designed
+   IDEA a presentation clicker: every press either moves the 3D model one beat or turns the page
+   PICTURE the slide itself, 1920x1080, scaled to the screen; live WebGL models on slides 10, 13 and 29
+   COLOUR pure black around the slide; nothing of ours competes with his design
+   TYPE system sans for the tiny step dots and help card only
+   LAYOUT one centred 16:9 stage, letterboxed; a faint step meter bottom-right on 3D slides */
+:root{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%;margin:0;background:#000;overflow:hidden}
+body{font:14px/1.4 "Helvetica Neue",Helvetica,Arial,sans-serif;color:#e9e9e9;cursor:default;user-select:none;-webkit-user-select:none}
+body.idle{cursor:none}
+#stage{position:absolute;left:0;top:0;width:1920px;height:1080px;transform-origin:0 0;background:#000;overflow:hidden}
+#slide{position:absolute;inset:0;width:1920px;height:1080px;display:block;max-width:none}
+.miss{position:absolute;inset:0;z-index:0;display:grid;place-items:center;font-size:40px;color:#555}
+.model{position:absolute;z-index:1;border:0;background:transparent;pointer-events:none;opacity:0;transition:opacity .5s}
+.model.on{opacity:1}
+.patch{position:absolute;z-index:2;background-repeat:no-repeat;pointer-events:none}
+#meter{position:fixed;right:max(18px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));display:flex;gap:6px;opacity:.38;transition:opacity .3s}
+#meter i{width:7px;height:7px;border-radius:50%;border:1px solid #fff}
+#meter i.on{background:#fff}
+#black{position:fixed;inset:0;background:#000;display:none;z-index:5}
+#help{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:6;width:min(460px,calc(100vw - 32px));padding:22px 24px;border-radius:14px;
+  background:rgba(20,20,20,.92);border:1px solid rgba(255,255,255,.14);font-size:15px;line-height:1.5}
+#help h2{margin:0 0 10px;font-size:20px}
+#help dl{display:grid;grid-template-columns:max-content 1fr;gap:6px 16px;margin:0}
+#help dt{color:#fff;font-weight:600;white-space:nowrap}
+#help dd{margin:0;color:#bdbdbd}
+#help p{margin:14px 0 0;color:#9a9a9a;font-size:13px}
+#start{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;padding:10px 16px;border-radius:999px;
+  background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.18);font-size:14px;white-space:nowrap;transition:opacity .6s}
+</style>
+
+</head>
+<body>
+<div id="stage">
+  <img id="slide" alt="">
+</div>
+<div id="meter" hidden></div>
+<div id="black"></div>
+<div id="help" hidden>
+  <h2>Presenting</h2>
+  <dl>
+    <dt>Next</dt><dd>Clicker, → ↓, Page Down, Space or a click. On 3D slides it plays the next model step first.</dd>
+    <dt>Back</dt><dd>Clicker back, ← ↑, Page Up or right-click</dd>
+    <dt>F</dt><dd>Full screen</dd>
+    <dt>B or .</dt><dd>Black screen</dd>
+    <dt>Number, Enter</dt><dd>Jump to that slide</dd>
+    <dt>H</dt><dd>Hide or show the step dots</dd>
+    <dt>?</dt><dd>This card</dd>
+  </dl>
+  <p>The 3D slides need an internet connection the first time they load.</p>
+</div>
+<div id="start">Click once, then press F for full screen · ? for keys</div>
+
+<script>
+{
+/* ---------- the deck: 42 slides exported from Figma ---------- */
+const N = 42;
+const pad = n => String(n).padStart(2, '0');
+
+/* Model steps. Each clicker press on a 3D slide applies the next state. */
+const INVIVO = [
+  { spin: true, view: { az: 22, el: 14, d: 1 } },                     // floating, turning slowly
+  { view: { az: 0, el: 4, d: 0.62, ty: 46, dur: 2.2 } },              // turn to face us, zoom in on the top
+  { door: true, view: { az: -28, el: 12, d: 0.86 } },                 // glass door swings open
+  { door: true, labels: true, view: { az: 18, el: 14, d: 1.05 } },    // all part labels
+  { door: true, labels: true, sel: '6' },                             // dispenser 1: PCL scaffold
+  { door: true, labels: true, sel: '8' },                             // dispenser 2: bio-ink
+  { print: true, view: { az: 8, el: 16, d: 0.92, ty: 38 } },         // print demo
+  { explode: true, labels: true, view: { az: 30, el: 14, d: 1.6, ty: 44 } }, // pull apart into parts
+];
+const MOUSE = [
+  { spin: true, view: { az: 21, el: 25, d: 1 } },                     // mouse turning slowly
+  { view: { az: 0, el: 8, d: 0.75, dur: 2.2 } },                      // side profile, zoom in
+  { uncover: true, view: { az: 25, el: 32, d: 0.95 } },               // skin dissolves
+  { uncover: true, labels: true, view: { az: 21, el: 25, d: 1 } },    // depot labels
+  { uncover: true, labels: true, sel: '1' },                          // interscapular BAT
+  { uncover: true, labels: true, sel: '2' },                          // inguinal WAT
+  { brown: true, labels: true, view: { az: 21, el: 25, d: 1 } },      // browning
+  { brown: true, labels: true, panel: true, tab: 'brown', view: { az: 21, el: 25, d: 1 } }, // browning explained
+];
+const REACTOR = [
+  { view: 'home', rpm: 120 },                                                         // vessel and twin side by side
+  { view: { p: [-2.9, 2.7, 6.2], t: [-1.6, 2.0, 0] }, rpm: 120 },                     // the physical 200 L vessel
+  { view: { p: [2.7, 2.7, 6.2], t: [1.6, 2.0, 0] }, rpm: 120, spin: true },           // the digital twin
+  { view: { p: [2.1, 2.3, 5.3], t: [1.6, 1.8, 0] }, rpm: 120, readouts: true },      // inside: flow field + live readouts
+  { view: { p: [2.1, 2.3, 5.3], t: [1.6, 1.8, 0] }, rpm: 280, readouts: true },      // speed up the impeller
+  { view: 'home', rpm: 160, readouts: true, resetTwin: true },                        // pull back
+];
+
+const MODELS = {
+  10: { src: 'models/mouse.html', box: [0, 96, 1920, 984], steps: MOUSE },
+  13: { src: 'models/invivo.html', box: [0, 96, 1920, 984], steps: INVIVO },
+  29: { src: 'models/bioreactor.html', box: [0, 140, 1920, 940], steps: REACTOR, overlay: 'slides/29-over.png' },
+};
+
+const stage = document.getElementById('stage'), img = document.getElementById('slide');
+const meter = document.getElementById('meter'), help = document.getElementById('help'), black = document.getElementById('black'), start = document.getElementById('start');
+let cur = 1, step = 0, showMeter = true;
+
+/* ---------- scale the 1920x1080 stage to the window ---------- */
+function fit() {
+  const s = Math.min(innerWidth / 1920, innerHeight / 1080);
+  stage.style.transform = `translate(${(innerWidth - 1920 * s) / 2}px,${(innerHeight - 1080 * s) / 2}px) scale(${s})`;
+  window.__deckScale = s;
+  for (const f of document.querySelectorAll('iframe.model')) { try { f.contentWindow.dispatchEvent(new Event('resize')); } catch (e) {} }
+}
+addEventListener('resize', fit); fit();
+
+/* ---------- slide images (preload neighbours) ---------- */
+const cache = {};
+function srcOf(n) { return 'slides/' + pad(n) + '.jpg'; }
+function preload(n) { if (n < 1 || n > N || cache[n]) return; const i = new Image(); i.decoding = 'async'; i.src = srcOf(n); cache[n] = i; }
+img.onerror = () => { if (!stage.querySelector('.miss')) stage.insertAdjacentHTML('beforeend', '<div class="miss"></div>'); stage.querySelector('.miss').textContent = 'Slide ' + cur; };
+img.onload = () => { const m = stage.querySelector('.miss'); if (m) m.remove(); };
+
+/* ---------- live models: load when near, unload when far ---------- */
+const frames = {};
+function frameFor(n) {
+  const M = MODELS[n]; if (!M) return null;
+  if (!frames[n]) {
+    const f = document.createElement('iframe');
+    f.className = 'model'; f.title = '3D model'; f.tabIndex = -1;
+    const [x, y, w, h] = M.box; Object.assign(f.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px' });
+    f.src = M.src + '#present';
+    frames[n] = { el: f, ready: false, pending: null };
+    stage.appendChild(f);
+    if (M.overlay && !stage.querySelector(`.patch[data-slide="${n}"]`)) {
+      const o = document.createElement('img'); o.className = 'patch'; o.dataset.slide = n; o.src = M.overlay; o.alt = '';
+      Object.assign(o.style, { left: 0, top: 0, width: '1920px', height: '1080px', display: 'none', maxWidth: 'none' });
+      stage.appendChild(o);
+    }
+  }
+  return frames[n];
+}
+function manageFrames() {
+  for (const k of Object.keys(MODELS)) {
+    const n = +k, near = Math.abs(n - cur) <= 2;
+    if (near) frameFor(n);
+    else if (frames[n]) { frames[n].el.remove(); delete frames[n]; }
+    const F = frames[n]; if (F) F.el.classList.toggle('on', n === cur);
+    for (const p of stage.querySelectorAll(`.patch[data-slide="${n}"]`)) p.style.display = n === cur ? 'block' : 'none';
+  }
+}
+function send(n, s) {
+  const F = frames[n]; if (!F) return;
+  if (!F.ready) { F.pending = s; return; }
+  F.el.contentWindow.postMessage({ present: { apply: s } }, '*');
+}
+addEventListener('message', e => {
+  if (!e.data || !e.data.presentReady) return;
+  for (const [n, F] of Object.entries(frames)) if (F.el.contentWindow === e.source) {
+    F.ready = true;
+    const st = +n === cur ? MODELS[n].steps[step] : (F.pending || MODELS[n].steps[0]);
+    F.pending = null; send(+n, st);
+  }
+});
+
+/* ---------- navigation ---------- */
+function render() {
+  img.src = srcOf(cur);
+  for (const d of [1, 2, -1]) preload(cur + d);
+  manageFrames();
+  const M = MODELS[cur];
+  if (M) send(cur, M.steps[step]);
+  meter.hidden = !M || !showMeter;
+  if (M) meter.innerHTML = M.steps.map((_, i) => `<i class="${i <= step ? 'on' : ''}"></i>`).join('');
+  try { history.replaceState(null, '', '#s' + cur + (step ? '-' + step : '')); } catch (e) {}
+}
+function go(n, st = 0) {
+  n = Math.max(1, Math.min(N, n));
+  const M = MODELS[n];
+  cur = n; step = M ? Math.max(0, Math.min(M.steps.length - 1, st)) : 0;
+  render();
+}
+function next() {
+  const M = MODELS[cur];
+  if (M && step < M.steps.length - 1) { step++; render(); return; }
+  if (cur < N) go(cur + 1, 0);
+}
+function prev() {
+  const M = MODELS[cur];
+  if (M && step > 0) { step--; render(); return; }
+  if (cur > 1) { const P = MODELS[cur - 1]; go(cur - 1, P ? P.steps.length - 1 : 0); }
+}
+
+let typed = '';
+addEventListener('keydown', e => {
+  if (e.metaKey || e.ctrlKey || e.altKey) return;
+  const k = e.key;
+  hideStart();
+  if (black.style.display === 'block' && !['b', 'B', '.'].includes(k)) { black.style.display = 'none'; if (!['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp', ' '].includes(k)) return; }
+  if (/^\d$/.test(k)) { typed += k; return; }
+  if (k === 'Enter' && typed) { go(+typed); typed = ''; e.preventDefault(); return; }
+  typed = '';
+  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); next(); }
+  else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); prev(); }
+  else if (k === 'Home') go(1);
+  else if (k === 'End') go(N);
+  else if (k === 'f' || k === 'F' || k === 'F5') { e.preventDefault(); toggleFull(); }
+  else if (k === 'b' || k === 'B' || k === '.') black.style.display = black.style.display === 'block' ? 'none' : 'block';
+  else if (k === 'h' || k === 'H') { showMeter = !showMeter; render(); }
+  else if (k === '?' || k === '/') help.hidden = !help.hidden;
+  else if (k === 'Escape') help.hidden = true;
+});
+addEventListener('click', e => { hideStart(); if (!help.hidden) { help.hidden = true; return; } if (black.style.display === 'block') { black.style.display = 'none'; return; } next(); });
+addEventListener('contextmenu', e => { e.preventDefault(); prev(); });
+function toggleFull() {
+  try { if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {}); else document.exitFullscreen(); } catch (e) {}
+}
+function hideStart() { start.style.opacity = 0; setTimeout(() => start.remove(), 700); }
+setTimeout(hideStart, 6000);
+let idleT = 0;
+addEventListener('mousemove', () => { document.body.classList.remove('idle'); clearTimeout(idleT); idleT = setTimeout(() => document.body.classList.add('idle'), 2000); });
+
+/* start where the address says (#s13-2), else slide 1 */
+const m = /^#s(\d+)(?:-(\d+))?$/.exec(location.hash);
+go(m ? +m[1] : 1, m && m[2] ? +m[2] : 0);
+}
+</script>
+
+</body>
+</html>
