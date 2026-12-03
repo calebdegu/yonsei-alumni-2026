@@ -1,0 +1,326 @@
+{
+ "3": {
+  "base": "builds/03/base.jpg",
+  "steps": 1,
+  "layers": [
+   {
+    "src": "builds/03/l0.png",
+    "box": [
+     1466,
+     704,
+     414,
+     93
+    ],
+    "step": 1,
+    "float": false,
+    "delay": 0
+   }
+  ]
+ },
+ "4": {
+  "base": "builds/04/base.jpg",
+  "steps": 6,
+  "layers": [
+   {
+    "src": "builds/04/l0.png",
+    "box": [
+     58,
+     367,
+     582,
+     461
+    ],
+    "step": 1,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/04/l1.png",
+    "box": [
+     943,
+     351,
+     427,
+     252
+    ],
+    "step": 2,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/04/l2.png",
+    "box": [
+     1411,
+     351,
+     449,
+     252
+    ],
+    "step": 3,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/04/l3.png",
+    "box": [
+     1041,
+     620,
+     329,
+     247
+    ],
+    "step": 4,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/04/l4.png",
+    "box": [
+     1452,
+     620,
+     187,
+     245
+    ],
+    "step": 5,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/04/l5.png",
+    "box": [
+     1644,
+     620,
+     216,
+     245
+    ],
+    "step": 6,
+    "float": false,
+    "delay": 0
+   }
+  ]
+ },
+ "5": {
+  "base": "builds/05/base.jpg",
+  "steps": 8,
+  "layers": [
+   {
+    "src": "builds/05/l0.png",
+    "box": [
+     583,
+     451,
+     10,
+     224
+    ],
+    "step": 1,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l1.png",
+    "box": [
+     582,
+     373,
+     457,
+     86
+    ],
+    "step": 1,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l2.png",
+    "box": [
+     765,
+     446,
+     182,
+     70
+    ],
+    "step": 2,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l3.png",
+    "box": [
+     1034,
+     450,
+     10,
+     224
+    ],
+    "step": 3,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l4.png",
+    "box": [
+     945,
+     483,
+     185,
+     70
+    ],
+    "step": 3,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l5.png",
+    "box": [
+     905,
+     560,
+     127,
+     347
+    ],
+    "step": 3,
+    "float": false,
+    "delay": 0.35
+   },
+   {
+    "src": "builds/05/l6.png",
+    "box": [
+     1324,
+     389,
+     10,
+     276
+    ],
+    "step": 4,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l7.png",
+    "box": [
+     1087,
+     300,
+     380,
+     104
+    ],
+    "step": 4,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l8.png",
+    "box": [
+     1282,
+     398,
+     110,
+     563
+    ],
+    "step": 5,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l9.png",
+    "box": [
+     1340,
+     398,
+     100,
+     422
+    ],
+    "step": 5,
+    "float": false,
+    "delay": 0.4
+   },
+   {
+    "src": "builds/05/l10.png",
+    "box": [
+     1409,
+     386,
+     121,
+     586
+    ],
+    "step": 5,
+    "float": false,
+    "delay": 0.8
+   },
+   {
+    "src": "builds/05/l11.png",
+    "box": [
+     1460,
+     405,
+     356,
+     86
+    ],
+    "step": 6,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l12.png",
+    "box": [
+     1531,
+     493,
+     10,
+     181
+    ],
+    "step": 7,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l13.png",
+    "box": [
+     1471,
+     499,
+     104,
+     39
+    ],
+    "step": 7,
+    "float": true,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l14.png",
+    "box": [
+     1717,
+     493,
+     10,
+     181
+    ],
+    "step": 8,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/05/l15.png",
+    "box": [
+     1583,
+     499,
+     232,
+     38
+    ],
+    "step": 8,
+    "float": true,
+    "delay": 0
+   }
+  ]
+ },
+ "38": {
+  "base": "builds/38/base.jpg",
+  "steps": 2,
+  "layers": [
+   {
+    "src": "builds/38/l0.jpg",
+    "box": [
+     456,
+     152,
+     976,
+     732
+    ],
+    "step": 1,
+    "float": false,
+    "delay": 0
+   },
+   {
+    "src": "builds/38/l1.png",
+    "box": [
+     97,
+     349,
+     1475,
+     649
+    ],
+    "step": 2,
+    "float": false,
+    "delay": 0
+   }
+  ]
+ }
+}

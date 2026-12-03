@@ -34,6 +34,16 @@ body.idle{cursor:none}
 #help dt{color:#fff;font-weight:600;white-space:nowrap}
 #help dd{margin:0;color:#bdbdbd}
 #help p{margin:14px 0 0;color:#9a9a9a;font-size:13px}
+.layer{position:absolute;z-index:1;pointer-events:none;opacity:0;transform:translateY(18px);transition:opacity .8s ease,transform 1.1s cubic-bezier(.2,.7,.2,1);display:none}
+.layer.show{display:block}
+.layer.in{opacity:1;transform:none}
+.layer img{display:block;width:100%;height:100%;max-width:none}
+.layer.float.in img{animation:bob 6s ease-in-out infinite}
+@keyframes bob{0%,100%{transform:translateY(0)}50%{transform:translateY(-5px)}}
+#vid{position:absolute;z-index:1;background:#000;border-radius:18px;object-fit:contain;display:none}
+#vplay{position:absolute;z-index:2;width:120px;height:120px;margin:-60px 0 0 -60px;border-radius:50%;background:rgba(0,0,0,.45);border:2px solid rgba(255,255,255,.7);display:none;pointer-events:none;transition:opacity .3s}
+#vplay::after{content:"";position:absolute;left:46px;top:34px;border-style:solid;border-width:26px 0 26px 42px;border-color:transparent transparent transparent #fff}
+@media (prefers-reduced-motion:reduce){.layer{transition:opacity .3s}.layer.float.in img{animation:none}}
 #start{position:fixed;left:50%;bottom:max(22px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:6;padding:10px 16px;border-radius:999px;
   background:rgba(20,20,20,.85);border:1px solid rgba(255,255,255,.18);font-size:14px;white-space:nowrap;transition:opacity .6s}
 </style>
@@ -48,7 +58,8 @@ body.idle{cursor:none}
 <div id="help" hidden>
   <h2>Presenting</h2>
   <dl>
-    <dt>Next</dt><dd>Clicker, → ↓, Page Down, Space or a click. On 3D slides it plays the next model step first.</dd>
+    <dt>Next</dt><dd>Clicker, →, Page Down, Space or a click. On 3D and build slides it plays the next step first. On the video slide it plays and pauses the video, then moves on once it ends.</dd>
+    <dt>↓</dt><dd>Skip straight to the next slide</dd>
     <dt>Back</dt><dd>Clicker back, ← ↑, Page Up or right-click</dd>
     <dt>F</dt><dd>Full screen</dd>
     <dt>B or .</dt><dd>Black screen</dd>
@@ -102,6 +113,13 @@ const MODELS = {
   29: { src: 'models/bioreactor.html', box: [0, 140, 1920, 940], steps: REACTOR, overlay: 'slides/29-over.png' },
 };
 
+/* Click builds: each press reveals the layers of the next step (cut from the Figma PDF at 4K). */
+const BUILDS = {"3": {"base": "builds/03/base.jpg", "steps": 1, "layers": [{"src": "builds/03/l0.png", "box": [1466, 704, 414, 93], "step": 1, "float": false, "delay": 0}]}, "4": {"base": "builds/04/base.jpg", "steps": 6, "layers": [{"src": "builds/04/l0.png", "box": [58, 367, 582, 461], "step": 1, "float": false, "delay": 0}, {"src": "builds/04/l1.png", "box": [943, 351, 427, 252], "step": 2, "float": false, "delay": 0}, {"src": "builds/04/l2.png", "box": [1411, 351, 449, 252], "step": 3, "float": false, "delay": 0}, {"src": "builds/04/l3.png", "box": [1041, 620, 329, 247], "step": 4, "float": false, "delay": 0}, {"src": "builds/04/l4.png", "box": [1452, 620, 187, 245], "step": 5, "float": false, "delay": 0}, {"src": "builds/04/l5.png", "box": [1644, 620, 216, 245], "step": 6, "float": false, "delay": 0}]}, "5": {"base": "builds/05/base.jpg", "steps": 8, "layers": [{"src": "builds/05/l0.png", "box": [583, 451, 10, 224], "step": 1, "float": false, "delay": 0}, {"src": "builds/05/l1.png", "box": [582, 373, 457, 86], "step": 1, "float": true, "delay": 0}, {"src": "builds/05/l2.png", "box": [765, 446, 182, 70], "step": 2, "float": true, "delay": 0}, {"src": "builds/05/l3.png", "box": [1034, 450, 10, 224], "step": 3, "float": false, "delay": 0}, {"src": "builds/05/l4.png", "box": [945, 483, 185, 70], "step": 3, "float": true, "delay": 0}, {"src": "builds/05/l5.png", "box": [905, 560, 127, 347], "step": 3, "float": false, "delay": 0.35}, {"src": "builds/05/l6.png", "box": [1324, 389, 10, 276], "step": 4, "float": false, "delay": 0}, {"src": "builds/05/l7.png", "box": [1087, 300, 380, 104], "step": 4, "float": true, "delay": 0}, {"src": "builds/05/l8.png", "box": [1282, 398, 110, 563], "step": 5, "float": false, "delay": 0}, {"src": "builds/05/l9.png", "box": [1340, 398, 100, 422], "step": 5, "float": false, "delay": 0.4}, {"src": "builds/05/l10.png", "box": [1409, 386, 121, 586], "step": 5, "float": false, "delay": 0.8}, {"src": "builds/05/l11.png", "box": [1460, 405, 356, 86], "step": 6, "float": true, "delay": 0}, {"src": "builds/05/l12.png", "box": [1531, 493, 10, 181], "step": 7, "float": false, "delay": 0}, {"src": "builds/05/l13.png", "box": [1471, 499, 104, 39], "step": 7, "float": true, "delay": 0}, {"src": "builds/05/l14.png", "box": [1717, 493, 10, 181], "step": 8, "float": false, "delay": 0}, {"src": "builds/05/l15.png", "box": [1583, 499, 232, 38], "step": 8, "float": true, "delay": 0}]}, "38": {"base": "builds/38/base.jpg", "steps": 2, "layers": [{"src": "builds/38/l0.jpg", "box": [456, 152, 976, 732], "step": 1, "float": false, "delay": 0}, {"src": "builds/38/l1.png", "box": [97, 349, 1475, 649], "step": 2, "float": false, "delay": 0}]}};
+
+/* Video slides: press plays, next press pauses, next resumes; once it ends the next press moves on.
+   Arrow down always skips ahead. */
+const VIDEOS = { 15: { src: 'videos/rokit-dfu.mp4', poster: 'videos/rokit-dfu-poster.jpg', box: [120, 110, 1680, 945] } };
+
 const stage = document.getElementById('stage'), img = document.getElementById('slide');
 const meter = document.getElementById('meter'), help = document.getElementById('help'), black = document.getElementById('black'), start = document.getElementById('start');
 let cur = 1, step = 0, showMeter = true;
@@ -117,7 +135,7 @@ addEventListener('resize', fit); fit();
 
 /* ---------- slide images (preload neighbours) ---------- */
 const cache = {};
-function srcOf(n) { return 'slides/' + pad(n) + '.jpg'; }
+function srcOf(n) { return BUILDS[n] ? BUILDS[n].base : 'slides/' + pad(n) + '.jpg'; }
 function preload(n) { if (n < 1 || n > N || cache[n]) return; const i = new Image(); i.decoding = 'async'; i.src = srcOf(n); cache[n] = i; }
 img.onerror = () => { if (!stage.querySelector('.miss')) stage.insertAdjacentHTML('beforeend', '<div class="miss"></div>'); stage.querySelector('.miss').textContent = 'Slide ' + cur; };
 img.onload = () => { const m = stage.querySelector('.miss'); if (m) m.remove(); };
@@ -164,11 +182,58 @@ addEventListener('message', e => {
   }
 });
 
+/* ---------- click builds ---------- */
+const layerEls = {};
+function layersFor(n) {
+  const Bd = BUILDS[n]; if (!Bd) return [];
+  if (!layerEls[n]) layerEls[n] = Bd.layers.map(L => {
+    const d = document.createElement('div'); d.className = 'layer' + (L.float ? ' float' : '');
+    const [x, y, w, h] = L.box; Object.assign(d.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', transitionDelay: L.delay + 's' });
+    const im = document.createElement('img'); im.alt = ''; im.decoding = 'async'; im.src = L.src;
+    if (L.float) im.style.animationDelay = (-(x % 7)) + 's';
+    d.appendChild(im); d.dataset.step = L.step; stage.appendChild(d); return d;
+  });
+  return layerEls[n];
+}
+function manageLayers() {
+  for (const k of Object.keys(BUILDS)) {
+    const n = +k;
+    if (Math.abs(n - cur) <= 1) layersFor(n);
+    for (const d of layerEls[n] || []) {
+      const on = n === cur;
+      d.classList.toggle('show', on);
+      if (!on) d.classList.remove('in');
+      else { const want = +d.dataset.step <= step; if (want && !d.classList.contains('in')) { void d.offsetWidth; d.classList.add('in'); } else if (!want) d.classList.remove('in'); }
+    }
+  }
+}
+const vid = document.createElement('video'), vplay = document.createElement('div');
+vid.id = 'vid'; vid.playsInline = true; vid.preload = 'auto'; vplay.id = 'vplay';
+stage.appendChild(vid); stage.appendChild(vplay);
+let vidSlide = 0;
+function manageVideo() {
+  const V = VIDEOS[cur];
+  if (!V) { if (vidSlide) { vid.pause(); vid.style.display = vplay.style.display = 'none'; vidSlide = 0; } 
+            const nV = VIDEOS[cur + 1]; if (nV && !vid.src.endsWith(nV.src)) { vid.src = nV.src; vid.poster = nV.poster; vid.load(); } return; }
+  if (vidSlide !== cur) {
+    vidSlide = cur;
+    if (!vid.src.endsWith(V.src)) { vid.src = V.src; vid.poster = V.poster; }
+    try { vid.currentTime = 0; } catch (e) {}
+    const [x, y, w, h] = V.box; Object.assign(vid.style, { left: x + 'px', top: y + 'px', width: w + 'px', height: h + 'px', display: 'block' });
+    Object.assign(vplay.style, { left: x + w / 2 + 'px', top: y + h / 2 + 'px' });
+  }
+  vplay.style.display = vid.paused && vid.currentTime > 0.05 && !vid.ended ? 'block' : 'none';
+}
+vid.addEventListener('play', () => vplay.style.display = 'none');
+vid.addEventListener('pause', () => { if (vidSlide) vplay.style.display = 'block'; });
+vid.addEventListener('ended', () => { if (vidSlide) vplay.style.display = 'none'; });
+function maxStep(n) { const M = MODELS[n]; return M ? M.steps.length - 1 : BUILDS[n] ? BUILDS[n].steps : 0; }
+
 /* ---------- navigation ---------- */
 function render() {
   img.src = srcOf(cur);
   for (const d of [1, 2, -1]) preload(cur + d);
-  manageFrames();
+  manageFrames(); manageLayers(); manageVideo();
   const M = MODELS[cur];
   if (M) send(cur, M.steps[step]);
   meter.hidden = !M || !showMeter;
@@ -177,19 +242,17 @@ function render() {
 }
 function go(n, st = 0) {
   n = Math.max(1, Math.min(N, n));
-  const M = MODELS[n];
-  cur = n; step = M ? Math.max(0, Math.min(M.steps.length - 1, st)) : 0;
+  cur = n; step = Math.max(0, Math.min(maxStep(n), st));
   render();
 }
 function next() {
-  const M = MODELS[cur];
-  if (M && step < M.steps.length - 1) { step++; render(); return; }
+  if (VIDEOS[cur] && !vid.ended) { if (vid.paused) vid.play().catch(() => {}); else vid.pause(); return; }
+  if (step < maxStep(cur)) { step++; render(); return; }
   if (cur < N) go(cur + 1, 0);
 }
 function prev() {
-  const M = MODELS[cur];
-  if (M && step > 0) { step--; render(); return; }
-  if (cur > 1) { const P = MODELS[cur - 1]; go(cur - 1, P ? P.steps.length - 1 : 0); }
+  if (step > 0) { step--; render(); return; }
+  if (cur > 1) go(cur - 1, maxStep(cur - 1));
 }
 
 let typed = '';
@@ -201,7 +264,8 @@ addEventListener('keydown', e => {
   if (/^\d$/.test(k)) { typed += k; return; }
   if (k === 'Enter' && typed) { go(+typed); typed = ''; e.preventDefault(); return; }
   typed = '';
-  if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); next(); }
+  if (k === 'ArrowDown') { e.preventDefault(); if (cur < N) go(cur + 1); }
+  else if (['ArrowRight', 'PageDown', ' ', 'Enter', 'n', 'N'].includes(k)) { e.preventDefault(); next(); }
   else if (['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'p', 'P'].includes(k)) { e.preventDefault(); prev(); }
   else if (k === 'Home') go(1);
   else if (k === 'End') go(N);
